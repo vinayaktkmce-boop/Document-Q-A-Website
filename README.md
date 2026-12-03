@@ -56,7 +56,7 @@ Upload both test PDFs together, then ask:
 <!-- Replace with ![Q1](screenshots/q1.png) etc. once you have run them. Briefly note which ones were not in the PDFs. -->
 
 ## AI tools used
-<!-- Be honest, e.g.: Claude for scaffolding/code review; Groq (llama-3.3-70b) as the runtime LLM. -->
+claude,chatgpt
 
 ## Project layout
 ```
@@ -64,5 +64,3 @@ app/main.py      API (upload, chats, ask)      app/ingest.py    PDF -> page-tagg
 app/retrieve.py  BM25 search                   app/llm.py       prompt, JSON parsing, source verification
 app/db.py        SQLite                        static/index.html  UI (upload, chat, history, highlights)
 ```
-## Limitations / ideas
-Scanned (image-only) PDFs have no text and are reported with a warning (no OCR). Streaming and deployment are not done.
