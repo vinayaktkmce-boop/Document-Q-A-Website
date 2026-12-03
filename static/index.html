@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Document Q&A</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--ink:#1c2230;--mut:#6b7385;--acc:#2563eb;--line:#e3e6ec;--warn:#b45309;--warnbg:#fef3c7}
+@media(prefers-color-scheme:dark){:root{--bg:#12151c;--card:#1b2029;--ink:#e8ebf2;--mut:#98a1b5;--line:#2a3140;--warnbg:#3a2a0d;--warn:#fbbf24}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;height:100vh}
+aside{width:270px;border-right:1px solid var(--line);background:var(--card);display:flex;flex-direction:column}
+aside h1{font-size:16px;margin:0;padding:16px}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;padding:8px 12px}
+button.p{background:var(--acc);color:#fff;border-color:var(--acc)}button:disabled{opacity:.5;cursor:default}
+#list{flex:1;overflow:auto;padding:0 8px}
+.item{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;justify-content:space-between;gap:6px;font-size:13px}
+.item:hover,.item.on{background:var(--bg)}.item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item i{color:var(--mut);font-style:normal}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+#top{padding:12px 20px;border-bottom:1px solid var(--line);background:var(--card);font-size:13px;color:var(--mut)}
+#msgs{flex:1;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px}
+.m{max-width:760px;padding:10px 14px;border-radius:12px;white-space:pre-wrap;background:var(--card);border:1px solid var(--line)}
+.m.u{align-self:flex-end;background:var(--acc);color:#fff;border-color:var(--acc)}
+.m.nf{background:var(--warnbg);color:var(--warn);border-color:transparent}
+.src{margin-top:8px;font-size:13px;color:var(--mut);white-space:normal}
+.src b{color:var(--ink)}details{margin-top:2px}summary{cursor:pointer}
+.ctx{margin:6px 0;padding:8px;border-left:3px solid var(--acc);background:var(--bg);color:var(--ink);white-space:pre-wrap;font-size:12.5px}
+mark{background:#fde047;color:#111;padding:0 1px}
+#in{display:flex;gap:8px;padding:14px 20px;border-top:1px solid var(--line);background:var(--card)}
+#in input{flex:1;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+#up{margin:auto;max-width:480px;text-align:center;padding:30px}
+#drop{border:2px dashed var(--line);border-radius:14px;padding:30px;background:var(--card);margin:16px 0}
+#err{color:#dc2626;font-size:13px;margin-top:8px}.warn{color:var(--warn);font-size:13px}
+@media(max-width:700px){aside{display:none}}
+</style></head><body>
+<aside><h1>📄 Document Q&A</h1>
+<div style="padding:0 12px 10px"><button class="p" style="width:100%" onclick="newChat()">+ New chat</button></div>
+<div id="list"></div></aside>
+<main>
+<div id="top">No chat selected</div>
+<div id="msgs"></div>
+<form id="in" onsubmit="send(event)" style="display:none"><input id="q" placeholder="Ask a question about your PDFs…" autocomplete="off"><button class="p" id="sendbtn">Ask</button></form>
+</main>
+<script>
+let cur=null;const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function api(u,o){const r=await fetch(u,o);if(!r.ok){let d='';try{d=(await r.json()).detail}catch{}throw new Error(d||r.statusText)}return r.json()}
+async function loadList(){const l=await api('/api/chats');$('list').innerHTML=l.map(c=>`<div class="item ${c.id===cur?'on':''}" onclick="openChat('${c.id}')"><span title="${esc(c.title)}">${esc(c.title)}</span><i onclick="event.stopPropagation();del('${c.id}')">✕</i></div>`).join('')}
+async function del(id){if(!confirm('Delete this chat?'))return;await api('/api/chats/'+id,{method:'DELETE'});if(cur===id)newChat();loadList()}
+function newChat(){cur=null;$('top').textContent='New chat';$('in').style.display='none';
+$('msgs').innerHTML=`<div id="up"><h2>Upload 2–3 PDFs</h2><div id="drop"><input type="file" id="files" accept="application/pdf" multiple><p class="warn" style="color:var(--mut)">PDF only, up to 3 files, 20 MB each</p></div><button class="p" id="go" onclick="upload()">Upload &amp; start chatting</button><div id="err"></div></div>`;loadList()}
+async function upload(){const f=$('files').files;if(!f.length){$('err').textContent='Choose at least one PDF.';return}
+if(f.length>3){$('err').textContent='Maximum 3 PDFs at once.';return}
+const fd=new FormData();[...f].forEach(x=>fd.append('files',x));$('go').disabled=true;$('go').textContent='Reading PDFs…';
+try{const r=await api('/api/chats',{method:'POST',body:fd});await openChat(r.id);if(r.warnings.length)add('nf',r.warnings.join('\n'))}
+catch(e){$('err').textContent=e.message;$('go').disabled=false;$('go').textContent='Upload & start chatting'}}
+function srcHTML(s){if(!s||!s.length)return'';return'<div class="src">'+s.map(x=>{let ctx=esc(x.context);if(x.quote){const q=esc(x.quote);ctx=ctx.includes(q)?ctx.replace(q,'<mark>'+q+'</mark>'):ctx}
+return`<details><summary><b>Source: ${esc(x.file)}, page ${x.page}</b></summary><div class="ctx">${ctx}</div></details>`}).join('')+'</div>'}
+function add(cls,text,src){const d=document.createElement('div');d.className='m '+cls;d.innerHTML=esc(text)+srcHTML(src);$('msgs').appendChild(d);$('msgs').scrollTop=1e9;return d}
+async function openChat(id){cur=id;const c=await api('/api/chats/'+id);$('top').textContent='Files: '+c.docs.map(d=>`${d.filename} (${d.pages}p)`).join(' · ');
+$('msgs').innerHTML='';$('in').style.display='flex';
+if(!c.messages.length)add('','Ask me anything about your PDFs. I answer only from them and show the file and page.');
+c.messages.forEach(m=>add(m.role==='user'?'u':(m.found?'':'nf'),m.content,m.sources));loadList();$('q').focus()}
+async function send(e){e.preventDefault();const q=$('q').value.trim();if(!q)return;$('q').value='';add('u',q);const w=add('','Searching the PDFs…');$('sendbtn').disabled=true;
+try{const r=await api(`/api/chats/${cur}/ask`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:q})});
+w.className='m '+(r.found?'':'nf');w.innerHTML=esc(r.answer)+srcHTML(r.sources)}
+catch(err){w.className='m nf';w.textContent='Error: '+err.message}
+$('sendbtn').disabled=false;$('msgs').scrollTop=1e9}
+newChat();
+</script></body></html>
